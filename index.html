@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Wello Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" rel="stylesheet">
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    .hidden { display: none !important; }
+
+    /* Themes: Pure White for Light, Pure Black for Dark */
+    :root {
+      --bg: #ffffff;
+      --chat-bg: #ffffff;
+      --text: #000000;
+      --muted: #657786;
+      --line: #e6ecf0;
+      --input: #f5f8fa;
+      --mine: #dcf8c6;
+      --theirs: #f1f3f5;
+      --accent: #000000;
+      --accent-text: #ffffff;
+      --danger: #e0245e;
+      --blue: #34b7f1;
+    }
+    [data-theme="dark"] {
+      --bg: #000000;
+      --chat-bg: #000000;
+      --text: #ffffff;
+      --muted: #8899a6;
+      --line: #2f3336;
+      --input: #16181c;
+      --mine: #075e54;
+      --theirs: #16181c;
+      --accent: #ffffff;
+      --accent-text: #000000;
+      --danger: #f4212e;
+      --blue: #34b7f1;
+    }
+
+    /* SVG Icons Styling */
+    .svg-icon {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .svg-icon.sm { width: 15px; height: 15px; }
+    .svg-icon.fill { fill: currentColor; stroke: none; }
+
+    /* App Container */
+    #app {
+      height: 100vh;
+      height: 100dvh;
+      max-width: 700px;
+      margin: 0 auto;
+      position: relative;
+      background: var(--bg);
+      overflow: hidden;
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+    }
+    .view { display: none; flex-direction: column; height: 100%; }
+    .view.active { display: flex; }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      min-height: 62px;
+      background: var(--bg);
+    }
+    .title { font-weight: 700; font-size: 19px; letter-spacing: -0.3px; }
+    .chat-header { justify-content: flex-start; }
+    .partner-info { flex: 1; text-align: right; min-width: 0; }
+    .partner-name { font-weight: 700; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .partner-code { font-size: 12px; color: var(--muted); letter-spacing: 0.6px; margin-top: 2px; }
+
+    /* Common Elements */
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    .stack.full { width: 100%; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row.end { justify-content: flex-end; }
+    .row.center { justify-content: center; }
+    .muted { color: var(--muted); }
+    .error { color: var(--danger); font-size: 14px; min-height: 1.2em; text-align: center; }
+    input {
+      font: inherit;
+      padding: 13px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--input);
+      color: var(--text);
+      width: 100%;
+      outline: none;
+    }
+    input:focus { border-color: var(--muted); }
+    .btn {
+      font: inherit;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn.danger-outline { color: var(--danger); border-color: var(--danger); }
+    .btn.small { padding: 6px 12px; font-size: 13px; }
+    .btn.full { width: 100%; padding: 13px; }
+    .icon-btn {
+      background: none;
+      border: 0;
+      color: var(--text);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--input); }
+    .icon-btn.send { background: var(--accent); color: var(--accent-text); width: 44px; height: 44px; }
+    .icon-btn.send.rec { background: var(--danger); color: #fff; animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: 0.6; } }
+
+    /* Auth Screen */
+    #authView { justify-content: center; align-items: center; padding: 20px; }
+    .auth-card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 18px; }
+    .brand { text-align: center; font-size: 34px; font-weight: 700; letter-spacing: -0.8px; }
+    .tabs { display: flex; border-bottom: 1px solid var(--line); }
+    .tab {
+      flex: 1; background: none; border: 0; padding: 12px; font: inherit;
+      color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+    }
+    .tab.active { color: var(--text); border-color: var(--text); font-weight: 600; }
+
+    /* Home Screen */
+    .home-body { padding: 20px 16px; display: flex; flex-direction: column; gap: 16px; }
+    .search-bar { display: flex; gap: 8px; }
+    .search { border-radius: 999px; padding: 13px 18px; flex: 1; }
+    .result-card {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px;
+    }
+    .result-right { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .result-info { text-align: right; min-width: 0; }
+    .result-name { font-weight: 700; font-size: 17px; }
+    .result-code { font-size: 12px; color: var(--muted); letter-spacing: 0.5px; margin-top: 2px; }
+
+    /* Avatars */
+    .avatar {
+      width: 44px; height: 44px; border-radius: 50%; object-fit: cover;
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700;
+    }
+    .avatar.big { width: 120px; height: 120px; font-size: 48px; }
+    .initial { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; }
+    #profileAvatar { display: flex; justify-content: center; }
+
+    /* Chat Screen */
+    .messages {
+      flex: 1; overflow-y: auto; padding: 16px 12px;
+      display: flex; flex-direction: column; gap: 8px; background: var(--chat-bg);
+    }
+    .msg-row { display: flex; }
+    .msg-row.mine { justify-content: flex-end; }
+    .msg-row.theirs { justify-content: flex-start; }
+    .bubble {
+      max-width: 78%; padding: 8px 11px 6px; border-radius: 14px;
+      background: var(--theirs); word-wrap: break-word; overflow-wrap: anywhere;
+    }
+    .msg-row.mine .bubble { background: var(--mine); }
+    .bubble.deleted { opacity: 0.75; }
+    .del-text { font-style: italic; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+    .txt { white-space: pre-wrap; font-size: 15px; line-height: 1.45; }
+    .msg-img { display: block; max-width: 240px; width: 100%; border-radius: 10px; cursor: pointer; }
+    .bubble audio { width: 230px; max-width: 100%; display: block; }
+    .meta {
+      display: flex; justify-content: flex-end; align-items: center;
+      gap: 5px; font-size: 11px; color: var(--muted); margin-top: 4px;
+    }
+    .ticks { color: var(--muted); display: inline-flex; align-items: center; }
+    .ticks.seen { color: var(--blue); }
+    .del-btn {
+      background: none; border: 0; color: var(--muted); cursor: pointer;
+      opacity: 0.65; padding: 2px; display: inline-flex; align-items: center;
+    }
+    .del-btn:hover { opacity: 1; color: var(--danger); }
+    .inputbar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px; border-top: 1px solid var(--line); background: var(--bg);
+    }
+    .inputbar input { flex: 1; border-radius: 999px; padding: 12px 16px; }
+
+    /* Settings & Lists */
+    .list { display: flex; flex-direction: column; }
+    .list-item {
+      display: flex; align-items: center; gap: 14px; padding: 16px;
+      background: none; border: 0; border-bottom: 1px solid var(--line);
+      color: var(--text); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; text-align: left;
+    }
+    .list-item:hover { background: var(--input); }
+    .setting-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px; border-bottom: 1px solid var(--line);
+    }
+    .seg { display: flex; background: var(--input); border-radius: 999px; padding: 4px; }
+    .seg button {
+      border: 0; background: none; padding: 6px 16px; border-radius: 999px;
+      font: inherit; color: var(--muted); cursor: pointer; font-weight: 600;
+    }
+    .seg button.on { background: var(--accent); color: var(--accent-text); }
+
+    /* Profile */
+    .profile-body { padding: 24px 20px; display: flex; flex-direction: column; align-items: center; gap: 16px; overflow-y: auto; }
+    .info-card {
+      width: 100%; display: flex; flex-direction: column; gap: 8px;
+      padding: 16px; border: 1px solid var(--line); border-radius: 16px;
+    }
+    .info-value { font-size: 16px; font-weight: 700; }
+    .code-row { display: flex; justify-content: space-between; align-items: center; }
+
+    /* About */
+    .about {
+      padding: 36px 24px; text-align: center; display: flex;
+      flex-direction: column; align-items: center; gap: 14px; flex: 1;
+    }
+    .logo {
+      width: 84px; height: 84px; border-radius: 24px; background: var(--accent);
+      color: var(--accent-text); display: flex; align-items: center; justify-content: center; font-size: 42px; font-weight: 700;
+    }
+    .about-text { color: var(--muted); line-height: 1.6; max-width: 460px; font-size: 15px; }
+    .about-footer { margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 24px; }
+    .dev { font-weight: 700; font-size: 15px; }
+
+    /* Modals */
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+      display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal-box {
+      background: var(--bg); color: var(--text); border: 1px solid var(--line);
+      padding: 20px; border-radius: 16px; width: min(420px, 100%);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal-box.wide { width: min(640px, 100%); }
+    .modal-box h3 { font-size: 18px; }
+    .big-code {
+      font-size: 28px; font-weight: 700; letter-spacing: 3px;
+      text-align: center; padding: 14px; background: var(--input); border-radius: 12px;
+    }
+    .crop-area { max-height: 60vh; overflow: hidden; display: flex; justify-content: center; background: #000; border-radius: 10px; }
+    .crop-area img { display: block; max-width: 100%; max-height: 60vh; }
+    .full-img { max-width: 100%; max-height: 80vh; border-radius: 10px; object-fit: contain; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--text); color: var(--bg); padding: 10px 18px;
+      border-radius: 999px; opacity: 0; transition: opacity 0.2s;
+      pointer-events: none; font-size: 14px; font-weight: 600; z-index: 60;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- 1) LOGIN / SIGNUP -->
+  <section id="authView" class="view">
+    <div class="auth-card">
+      <h1 class="brand">Wello Chat</h1>
+      <div class="tabs">
+        <button type="button" id="tabLogin" class="tab">Log in</button>
+        <button type="button" id="tabSignup" class="tab active">Create account</button>
+      </div>
+      <form id="authForm" class="stack">
+        <input id="authName" placeholder="Username" autocomplete="username" required>
+        <input id="authPass" type="password" placeholder="Password (any length)" required>
+        <button id="authSubmit" class="btn primary full" type="submit">Create account</button>
+        <p id="authError" class="error"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2) HOME (Settings gear top-left + Search bar only) -->
+  <section id="homeView" class="view">
+    <header class="topbar">
+      <button class="icon-btn" data-go="settings" title="Settings">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+      <span class="title">Wello Chat</span>
+      <span style="width:42px"></span>
+    </header>
+    <div class="home-body">
+      <div class="search-bar">
+        <input id="searchInput" class="search" placeholder="Enter partner's code...">
+        <button id="searchBtn" class="btn primary">Search</button>
+      </div>
+      <div id="searchResult"></div>
+    </div>
+  </section>
+
+  <!-- 3) CHAT -->
+  <section id="chatView" class="view">
+    <header class="topbar chat-header">
+      <button class="icon-btn" data-go="home" title="Back">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>
+      <div class="partner-info">
+        <div id="chatName" class="partner-name"></div>
+        <div id="chatCode" class="partner-code"></div>
+      </div>
+      <div id="chatAvatar"></div>
+    </header>
+    <div id="messages" class="messages"></div>
+    <div class="inputbar">
+      <button id="attachBtn" class="icon-btn" title="Attach image">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+          <circle cx="8.5" cy="8.5" r="1.5"></circle>
+          <polyline points="21 15 16 10 5 21"></polyline>
+        </svg>
+      </button>
+      <input type="file" id="imageInput" accept="image/*" hidden>
+      <input id="msgInput" placeholder="Message" autocomplete="off">
+      <button id="sendBtn" class="icon-btn send" title="Send or Record"></button>
+    </div>
+  </section>
+
+  <!-- 4) SETTINGS -->
+  <section id="settingsView" class="view">
+    <header class="topbar">
+      <button class="icon-btn" data-go="home">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>
+      <span class="title">Settings</span>
+      <span style="width:42px"></span>
+    </header>
+    <div class="list">
+      <button class="list-item" data-go="profile">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <span>Profile</span>
+      </button>
+      <button class="list-item" data-go="customization">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+        <span>Customization</span>
+      </button>
+      <button class="list-item" data-go="about">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="16" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+        <span>About</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 5) PROFILE -->
+  <section id="profileView" class="view">
+    <header class="topbar">
+      <button class="icon-btn" data-go="settings">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>
+      <span class="title">Profile</span>
+      <span style="width:42px"></span>
+    </header>
+    <div class="profile-body">
+      <div id="profileAvatar"></div>
+      <input type="file" id="avatarInput" accept="image/*" hidden>
+      <div class="row center">
+        <button id="changeAvatarBtn" class="btn">Change photo</button>
+        <button id="removeAvatarBtn" class="btn danger-outline">Delete photo</button>
+      </div>
+      <div class="info-card">
+        <label class="muted">Username</label>
+        <div id="profileName" class="info-value"></div>
+        <label class="muted" style="margin-top:6px;">My Permanent Code</label>
+        <div class="code-row">
+          <span id="profileCode" class="info-value"></span>
+          <button id="copyCodeBtn" class="btn small">Copy</button>
+        </div>
+      </div>
+      <div class="stack full">
+        <button id="logoutBtn" class="btn full">Log out</button>
+        <button id="permLogoutBtn" class="btn danger full">Permanent logout (Delete account)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6) CUSTOMIZATION -->
+  <section id="customView" class="view">
+    <header class="topbar">
+      <button class="icon-btn" data-go="settings">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>
+      <span class="title">Customization</span>
+      <span style="width:42px"></span>
+    </header>
+    <div class="list">
+      <div class="setting-row">
+        <span>Appearance</span>
+        <div class="seg">
+          <button type="button" data-theme-set="light">Light</button>
+          <button type="button" data-theme-set="dark">Dark</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7) ABOUT -->
+  <section id="aboutView" class="view">
+    <header class="topbar">
+      <button class="icon-btn" data-go="settings">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>
+      <span class="title">About</span>
+      <span style="width:42px"></span>
+    </header>
+    <div class="about">
+      <div class="logo">W</div>
+      <h2>Wello Chat</h2>
+      <p class="about-text">
+        Wello Chat is an exclusive, real-time private messaging platform designed strictly for two people. Enjoy instant text messaging, customizable photo sharing, and crisp voice notes with live read receipts in a clean, distraction-free interface.
+      </p>
+      <div class="about-footer">
+        <p class="dev">Developed By Sario Technologies</p>
+        <p class="muted">&copy; <span id="year"></span> Sario Technologies. All rights reserved.</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Generic Popup Modal -->
+<div id="modal" class="modal hidden">
+  <div id="modalBox" class="modal-box"></div>
+</div>
+
+<!-- Image Crop Modal -->
+<div id="cropModal" class="modal hidden">
+  <div class="modal-box wide">
+    <h3>Crop Image</h3>
+    <div class="crop-area"><img id="cropImg" alt=""></div>
+    <div class="row end">
+      <button id="cropCancel" class="btn">Cancel</button>
+      <button id="cropApply" class="btn">Crop</button>
+      <button id="cropConfirm" class="btn primary">Send</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+    signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider,
+    setPersistence, browserLocalPersistence
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import {
+    getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc,
+    collection, query, orderBy, onSnapshot, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  /* ================= SVG ICONS (Guaranteed 100% Supported Everywhere) ================= */
+  const ICONS = {
+    mic: `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>`,
+    send: `<svg class="svg-icon" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`,
+    stop: `<svg class="svg-icon fill" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>`,
+    trash: `<svg class="svg-icon sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`,
+    check1: `<svg class="svg-icon sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+    check2: `<svg class="svg-icon sm" viewBox="0 0 24 24"><path d="M18 6L7 17l-5-5"></path><path d="M22 10l-7.5 7.5L13 16"></path></svg>`,
+    ban: `<svg class="svg-icon sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>`
+  };
+
+  /* ================= FIREBASE CONFIG ================= */
+  const firebaseConfig = {
+    apiKey: "AIzaSyB3bV0CttaYrKh6ckKAoSXGvjZNrgZSkzA",
+    authDomain: "willo-chat.firebaseapp.com",
+    projectId: "willo-chat",
+    storageBucket: "willo-chat.firebasestorage.app",
+    messagingSenderId: "221677990881",
+    appId: "1:221677990881:web:e10cbd58f5d5a181dd18a0"
+  };
+
+  const MAX_USERS = 2;
+  const EMAIL_DOMAIN = "wello.chat";
+  const MAX_AUDIO_SECONDS = 60;
+  const MAX_DOC_CHARS = 950000;
+  const CACHE_KEY = "wello_cached_user_v1";
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  // ???? ???? ?????? ?????? ?????? ?? ???????
+  setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+  /* ================= STATE ================= */
+  let me = null, partner = null, convRef = null, unsubMsgs = null, unsubPartner = null;
+  let authBusy = false, mode = "signup", cropper = null, currentView = "";
+  let recorder = null, recChunks = [], recTimer = null;
+
+  /* ================= HELPERS ================= */
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nameKey = n => "n_" + encodeURIComponent(n.trim().toLowerCase());
+  const emailFor = code => `${code.toLowerCase()}@${EMAIL_DOMAIN}`;
+
+  function saveUserCache(u) {
+    if (u) localStorage.setItem(CACHE_KEY, JSON.stringify(u));
+    else localStorage.removeItem(CACHE_KEY);
+  }
+  function getUserCache() {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY)); }
+    catch { return null; }
+  }
+
+  const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  function genCode() {
+    let res = "";
+    for (let i = 0; i < 8; i++) res += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
+    return res;
+  }
+
+  function hashPassword(text) {
+    const str = "wello_salt_2025|" + text;
+    let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
+    for (let i = 0, ch; i < str.length; i++) {
+      ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return "W#" + (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0") + "x9!";
+  }
+
+  const toDate = ts => (ts && ts.toDate) ? ts.toDate() : new Date();
+  const time12 = ts => toDate(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
+  const fullDateTime12 = ts => {
+    const d = toDate(ts);
+    const datePart = d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+    return `${datePart} at ${time12(ts)}`;
+  };
+
+  function friendly(e) {
+    const c = e?.code || "";
+    const m = e?.message || "";
+    if (/invalid-credential|wrong-password|user-not-found/.test(c)) return "Wrong username or password.";
+    if (c.includes("operation-not-allowed")) return "Enable Email/Password inside Firebase Console -> Authentication -> Sign-in method.";
+    if (c.includes("permission-denied")) return "Permission denied! Publish Rules in Firebase Console -> Firestore Database -> Rules.";
+    if (c.includes("unauthorized-domain")) return "Add your github.io domain in Firebase -> Authentication -> Settings -> Authorized domains.";
+    return m.replace(/^Firebase: /, "").replace(/\s*\(auth\/.*\)\.?$/, "");
+  }
+
+  function avatarHTML(u, cls = "avatar") {
+    if (u?.avatar) return `<img class="${cls}" src="${u.avatar}" alt="">`;
+    const name = u?.name || "?";
+    const hue = [...name].reduce((s, c) => s + c.charCodeAt(0), 0) % 360;
+    return `<div class="${cls} initial" style="background:hsl(${hue} 55% 45%)">${esc(name.charAt(0).toUpperCase())}</div>`;
+  }
+
+  /* ================= NAVIGATION & MODALS ================= */
+  const VIEWS = { auth: "authView", home: "homeView", chat: "chatView", settings: "settingsView", profile: "profileView", customization: "customView", about: "aboutView" };
+
+  function go(name) {
+    currentView = name;
+    if (name !== "chat") {
+      if (unsubMsgs) { unsubMsgs(); unsubMsgs = null; }
+      if (unsubPartner) { unsubPartner(); unsubPartner = null; }
+    }
+    if (name === "profile") refreshProfile();
+    for (const [k, id] of Object.entries(VIEWS)) $("#" + id).classList.toggle("active", k === name);
+  }
+  document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
+
+  function openModal(html) { $("#modalBox").innerHTML = html; $("#modal").classList.remove("hidden"); }
+  function closeModal() { $("#modal").classList.add("hidden"); $("#modalBox").innerHTML = ""; }
+  $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+
+  function confirmBox(title, text, okText = "OK", danger = false) {
+    return new Promise(resolve => {
+      openModal(`
+        <h3>${esc(title)}</h3>
+        <p class="muted">${esc(text)}</p>
+        <div class="row end">
+          <button class="btn" id="mNo">Cancel</button>
+          <button class="btn ${danger ? "danger" : "primary"}" id="mYes">${esc(okText)}</button>
+        </div>`);
+      $("#mNo").onclick = () => { closeModal(); resolve(false); };
+      $("#mYes").onclick = () => { closeModal(); resolve(true); };
+    });
+  }
+
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("show"), 2000);
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast("Code copied"); }
+    catch { toast("Copy failed"); }
+  }
+
+  /* ================= THEME & INITIAL BOOT ================= */
+  function applyTheme(t) {
+    document.documentElement.dataset.theme = t;
+    localStorage.setItem("wello-theme", t);
+    document.querySelectorAll("[data-theme-set]").forEach(b => b.classList.toggle("on", b.dataset.themeSet === t));
+  }
+  document.querySelectorAll("[data-theme-set]").forEach(b => b.addEventListener("click", () => applyTheme(b.dataset.themeSet)));
+  applyTheme(localStorage.getItem("wello-theme") || "light");
+  $("#year").textContent = new Date().getFullYear();
+  $("#sendBtn").innerHTML = ICONS.mic;
+
+  // ?????? ?????? (???? ?? ????? ??????) ??? ??? ???????? ?????? ?? ???
+  const cachedMe = getUserCache();
+  if (cachedMe && cachedMe.uid && cachedMe.code) {
+    me = cachedMe;
+    go("home");
+  } else {
+    go("auth");
+  }
+
+  /* ================= AUTHENTICATION ================= */
+  function setMode(m) {
+    mode = m;
+    $("#tabLogin").classList.toggle("active", m === "login");
+    $("#tabSignup").classList.toggle("active", m === "signup");
+    $("#authSubmit").textContent = m === "login" ? "Log in" : "Create account";
+    $("#authError").textContent = "";
+  }
+  $("#tabLogin").onclick = () => setMode("login");
+  $("#tabSignup").onclick = () => setMode("signup");
+
+  async function signup(rawName, pass) {
+    const name = rawName.trim();
+    const key = nameKey(name);
+    const code = genCode();
+    const pw = hashPassword(pass);
+
+    const cred = await createUserWithEmailAndPassword(auth, emailFor(code), pw);
+    const uid = cred.user.uid;
+
+    try {
+      const existingName = await getDoc(doc(db, "usernames", key));
+      if (existingName.exists()) {
+        throw new Error("This username is already taken. If it is yours, switch to 'Log in'.");
+      }
+
+      const usersSnap = await getDocs(collection(db, "users"));
+      if (usersSnap.size >= MAX_USERS) {
+        throw new Error("Wello Chat already has 2 active users. One user must permanently log out first.");
+      }
+
+      await setDoc(doc(db, "codes", code), { uid, name });
+      await setDoc(doc(db, "users", uid), { name, code, avatar: null, createdAt: serverTimestamp() });
+      await setDoc(doc(db, "usernames", key), { code, uid });
+    } catch (e) {
+      await deleteUser(cred.user).catch(() => {});
+      throw e;
+    }
+  }
+
+  async function login(name, pass) {
+    const snap = await getDoc(doc(db, "usernames", nameKey(name)));
+    if (!snap.exists()) {
+      throw new Error("Account not found. Please click 'Create account' first.");
+    }
+    const { code } = snap.data();
+    await signInWithEmailAndPassword(auth, emailFor(code), hashPassword(pass));
+  }
+
+  async function loadMe(user) {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    if (!snap.exists()) return false;
+    const d = snap.data();
+    me = { uid: user.uid, name: d.name, code: d.code, avatar: d.avatar || null };
+    saveUserCache(me);
+    return true;
+  }
+
+  $("#authForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = $("#authName").value.trim();
+    const pass = $("#authPass").value;
+    if (!name || !pass) return;
+
+    $("#authError").textContent = "";
+    $("#authSubmit").disabled = true;
+    authBusy = true;
+    try {
+      if (mode === "signup") await signup(name, pass);
+      else await login(name, pass);
+
+      if (!(await loadMe(auth.currentUser))) throw new Error("Could not load user profile.");
+      enterApp(true);
+    } catch (err) {
+      console.error("Auth error:", err);
+      $("#authError").textContent = friendly(err);
+      if (auth.currentUser) await signOut(auth).catch(() => {});
+    } finally {
+      authBusy = false;
+      $("#authSubmit").disabled = false;
+    }
+  });
+
+  onAuthStateChanged(auth, async user => {
+    if (authBusy) return;
+    if (user) {
+      try {
+        const ok = await loadMe(user);
+        if (ok) {
+          if (currentView === "auth") enterApp(false);
+          else if (currentView === "profile") refreshProfile();
+        } else {
+          saveUserCache(null);
+          await signOut(auth);
+        }
+      } catch (e) {
+        // ?? ??? ??? ???????? ???? ???????? ?????? ????????? ???????? ??????
+        console.warn("Offline/Sync warning:", e);
+      }
+    } else {
+      me = null;
+      partner = null;
+      saveUserCache(null);
+      go("auth");
+    }
+  });
+
+  function enterApp(showCodePopup) {
+    $("#searchInput").value = "";
+    $("#searchResult").innerHTML = "";
+    go("home");
+    if (showCodePopup) {
+      openModal(`
+        <h3>Welcome, ${esc(me.name)}</h3>
+        <p class="muted">Here is your permanent personal code. Share it with the other user to start chatting:</p>
+        <div class="big-code">${esc(me.code)}</div>
+        <div class="row end">
+          <button class="btn" id="mCopy">Copy Code</button>
+          <button class="btn primary" id="mOk">Continue</button>
+        </div>`);
+      $("#mCopy").onclick = () => copyText(me.code);
+      $("#mOk").onclick = closeModal;
+    }
+  }
+
+  /* ================= SEARCH BY CODE ================= */
+  $("#searchInput").addEventListener("keydown", e => { if (e.key === "Enter") searchUser(); });
+  $("#searchBtn").addEventListener("click", searchUser);
+
+  async function searchUser() {
+    const code = $("#searchInput").value.replace(/[\s-]/g, "").toUpperCase();
+    const box = $("#searchResult");
+    box.innerHTML = "";
+    if (!code || !me) return;
+    if (code === me.code) {
+      box.innerHTML = `<p class="muted">This is your own code. Enter the other user's code.</p>`;
+      return;
+    }
+
+    try {
+      const s = await getDoc(doc(db, "codes", code));
+      if (!s.exists()) {
+        box.innerHTML = `<p class="muted">No user found with this code.</p>`;
+        return;
+      }
+
+      const { uid, name } = s.data();
+      const u = await getDoc(doc(db, "users", uid));
+      partner = { uid, name: u.data()?.name || name, code, avatar: u.data()?.avatar || null };
+
+      box.innerHTML = `
+        <div class="result-card">
+          <button class="btn primary" id="chatNowBtn">Chat now</button>
+          <div class="result-right">
+            <div class="result-info">
+              <div class="result-name">${esc(partner.name)}</div>
+              <div class="result-code">${esc(partner.code)}</div>
+            </div>
+            ${avatarHTML(partner)}
+          </div>
+        </div>`;
+      $("#chatNowBtn").onclick = openChat;
+    } catch (e) {
+      box.innerHTML = `<p class="error">${esc(friendly(e))}</p>`;
+    }
+  }
+
+  /* ================= REAL-TIME CHAT ================= */
+  async function openChat() {
+    const id = [me.uid, partner.uid].sort().join("_");
+    convRef = doc(db, "conversations", id);
+    if (!(await getDoc(convRef)).exists()) {
+      await setDoc(convRef, { members: [me.uid, partner.uid], createdAt: serverTimestamp() });
+    }
+
+    updateChatHeader();
+    $("#messages").innerHTML = "";
+    go("chat");
+
+    if (unsubPartner) unsubPartner();
+    unsubPartner = onSnapshot(doc(db, "users", partner.uid), snap => {
+      if (snap.exists()) {
+        partner.name = snap.data().name;
+        partner.avatar = snap.data().avatar || null;
+        updateChatHeader();
+      }
+    });
+
+    if (unsubMsgs) unsubMsgs();
+    unsubMsgs = onSnapshot(
+      query(collection(convRef, "messages"), orderBy("createdAt")),
+      snap => {
+        renderMessages(snap.docs);
+        snap.docs.forEach(d => {
+          const m = d.data();
+          if (m.senderId !== me.uid && !m.seen && !m.deleted) {
+            updateDoc(d.ref, { seen: true, readAt: serverTimestamp() }).catch(() => {});
+          }
+        });
+      }
+    );
+  }
+
+  function updateChatHeader() {
+    $("#chatName").textContent = partner.name;
+    $("#chatCode").textContent = partner.code;
+    $("#chatAvatar").innerHTML = avatarHTML(partner);
+  }
+
+  function renderMessages(docs) {
+    const box = $("#messages");
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+    box.innerHTML = "";
+    docs.forEach(d => box.appendChild(buildMessage(d.id, d.data())));
+    if (nearBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function buildMessage(id, m) {
+    const mine = m.senderId === me.uid;
+    const row = document.createElement("div");
+    row.className = "msg-row " + (mine ? "mine" : "theirs");
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble" + (m.deleted ? " deleted" : "");
+
+    if (m.deleted) {
+      bubble.innerHTML = `<div class="del-text">${ICONS.ban} <span>?? ??? ??? ??????? ?? ${esc(fullDateTime12(m.deletedAt))}</span></div>`;
+    } else {
+      if (m.type === "text") {
+        const p = document.createElement("div");
+        p.className = "txt";
+        p.textContent = m.text;
+        bubble.appendChild(p);
+      } else if (m.type === "image") {
+        const img = document.createElement("img");
+        img.src = m.media;
+        img.className = "msg-img";
+        img.onclick = () => openModal(`<img class="full-img" src="${m.media}" alt="">`);
+        bubble.appendChild(img);
+      } else if (m.type === "audio") {
+        const a = document.createElement("audio");
+        a.controls = true;
+        a.preload = "metadata";
+        a.src = m.media;
+        bubble.appendChild(a);
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.innerHTML = `<span>${time12(m.createdAt)}</span>` + (mine
+        ? `<span class="ticks${m.seen ? " seen" : ""}">${m.seen ? ICONS.check2 : ICONS.check1}</span>
+           <button class="del-btn" title="Delete my message">${ICONS.trash}</button>`
+        : "");
+      bubble.appendChild(meta);
+      if (mine) meta.querySelector(".del-btn").onclick = () => askDelete(id);
+    }
+
+    row.appendChild(bubble);
+    return row;
+  }
+
+  async function askDelete(id) {
+    const ok = await confirmBox("Delete Message?", "Are you sure you want to delete your message?", "Delete", true);
+    if (!ok) return;
+    try {
+      await updateDoc(doc(convRef, "messages", id), {
+        deleted: true, deletedAt: serverTimestamp(), type: "deleted", text: null, media: null
+      });
+    } catch (e) { toast(friendly(e)); }
+  }
+
+  /* ================= SENDING TEXT, IMAGES & VOICE ================= */
+  const msgInput = $("#msgInput");
+  const sendBtn = $("#sendBtn");
+
+  function refreshSendBtn() {
+    sendBtn.classList.toggle("rec", !!recorder);
+    sendBtn.innerHTML = recorder ? ICONS.stop : (msgInput.value.trim() ? ICONS.send : ICONS.mic);
+  }
+  msgInput.addEventListener("input", refreshSendBtn);
+  msgInput.addEventListener("keydown", e => {
+    if (e.key === "Enter" && msgInput.value.trim()) { e.preventDefault(); sendText(); }
+  });
+  sendBtn.addEventListener("click", () => {
+    if (recorder) recorder.stop();
+    else if (msgInput.value.trim()) sendText();
+    else toggleRecord();
+  });
+
+  async function sendText() {
+    const text = msgInput.value.trim();
+    if (!text) return;
+    msgInput.value = "";
+    refreshSendBtn();
+    await sendMessage({ type: "text", text, media: null });
+  }
+
+  function sendMedia(type, dataUrl) {
+    if (dataUrl.length > MAX_DOC_CHARS) return toast("File is too large, please choose a smaller one.");
+    return sendMessage({ type, text: null, media: dataUrl });
+  }
+
+  async function sendMessage(data) {
+    try {
+      await addDoc(collection(convRef, "messages"), {
+        ...data,
+        senderId: me.uid,
+        seen: false,
+        readAt: null,
+        deleted: false,
+        deletedAt: null,
+        createdAt: serverTimestamp()
+      });
+    } catch (e) { toast(friendly(e)); }
+  }
+
+  /* ---------- Image Attachment with Permission Prompt & Crop ---------- */
+  $("#attachBtn").onclick = async () => {
+    if (!localStorage.getItem("wello-photo-perm")) {
+      const allow = await confirmBox(
+        "Allow Photo Access",
+        "Wello Chat would like permission to access your photos and gallery so you can select, crop, and send images.",
+        "Allow"
+      );
+      if (!allow) return;
+      localStorage.setItem("wello-photo-perm", "1");
+    }
+    $("#imageInput").click();
+  };
+
+  $("#imageInput").onchange = async e => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    const data = await cropDialog(file, { confirmText: "Send", maxSize: 1080, quality: 0.72 });
+    if (data) sendMedia("image", data);
+  };
+
+  /* ---------- Voice Recording ---------- */
+  const blobToDataURL = blob => new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+
+  async function toggleRecord() {
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      toast("Microphone permission is required to send voice notes.");
+      return;
+    }
+
+    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+    recorder = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), audioBitsPerSecond: 16000 });
+    recChunks = [];
+    recorder.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
+    recorder.onstop = async () => {
+      clearTimeout(recTimer);
+      stream.getTracks().forEach(t => t.stop());
+      const type = recorder.mimeType || mime || "audio/webm";
+      const blob = new Blob(recChunks, { type });
+      recorder = null;
+      msgInput.placeholder = "Message";
+      refreshSendBtn();
+      if (blob.size) sendMedia("audio", await blobToDataURL(blob));
+    };
+
+    recorder.start();
+    recTimer = setTimeout(() => recorder && recorder.stop(), MAX_AUDIO_SECONDS * 1000);
+    msgInput.placeholder = "Recording voice... tap Stop to send";
+    refreshSendBtn();
+  }
+
+  /* ---------- Cropper Dialog ---------- */
+  function cropDialog(file, { aspect = NaN, confirmText = "Send", maxSize = 1080, quality = 0.72 } = {}) {
+    return new Promise(resolve => {
+      const modal = $("#cropModal"), img = $("#cropImg");
+      const applyBtn = $("#cropApply"), confirmEl = $("#cropConfirm");
+      let applied = false, result = null;
+
+      confirmEl.textContent = confirmText;
+      applyBtn.disabled = false;
+      applyBtn.textContent = "Crop";
+      modal.classList.remove("hidden");
+
+      const outputData = () => cropper.getCroppedCanvas({
+        maxWidth: maxSize, maxHeight: maxSize, imageSmoothingQuality: "high"
+      }).toDataURL("image/jpeg", quality);
+
+      const finish = val => {
+        if (cropper) { cropper.destroy(); cropper = null; }
+        modal.classList.add("hidden");
+        resolve(val);
+      };
+
+      img.onload = () => {
+        if (applied) return;
+        if (cropper) cropper.destroy();
+        cropper = new Cropper(img, { aspectRatio: aspect, viewMode: 1, autoCropArea: 0.9 });
+      };
+      img.src = URL.createObjectURL(file);
+
+      applyBtn.onclick = () => {
+        if (!cropper) return;
+        result = outputData();
+        applied = true;
+        cropper.destroy();
+        cropper = null;
+        img.src = result;
+        applyBtn.disabled = true;
+        applyBtn.textContent = "Done (??)";
+      };
+      confirmEl.onclick = () => {
+        if (!applied) {
+          if (!cropper) return;
+          result = outputData();
+        }
+        finish(result);
+      };
+      $("#cropCancel").onclick = () => finish(null);
+    });
+  }
+
+  /* ================= PROFILE & ACCOUNT DELETION ================= */
+  function refreshProfile() {
+    if (!me) return;
+    $("#profileAvatar").innerHTML = avatarHTML(me, "avatar big");
+    $("#profileName").textContent = me.name;
+    $("#profileCode").textContent = me.code;
+  }
+
+  $("#copyCodeBtn").onclick = () => copyText(me.code);
+
+  $("#changeAvatarBtn").onclick = () => $("#avatarInput").click();
+  $("#avatarInput").onchange = async e => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    const data = await cropDialog(file, { aspect: 1, confirmText: "Save", maxSize: 256, quality: 0.8 });
+    if (data) await setAvatar(data);
+  };
+  $("#removeAvatarBtn").onclick = () => setAvatar(null);
+
+  async function setAvatar(data) {
+    try {
+      await updateDoc(doc(db, "users", me.uid), { avatar: data });
+      me.avatar = data;
+      saveUserCache(me);
+      refreshProfile();
+      toast(data ? "Profile photo saved" : "Profile photo removed");
+    } catch (e) { toast(friendly(e)); }
+  }
+
+  $("#logoutBtn").onclick = async () => {
+    if (await confirmBox("Log out?", "You can log back in anytime with your username and password.", "Log out")) {
+      saveUserCache(null);
+      await signOut(auth);
+    }
+  };
+
+  $("#permLogoutBtn").onclick = () => {
+    openModal(`
+      <h3>Permanent Logout</h3>
+      <p class="muted">This will permanently delete your account and free your slot so a new person can register on Wello Chat.</p>
+      <input id="permPass" type="password" placeholder="Enter your password to confirm">
+      <p id="permErr" class="error"></p>
+      <div class="row end">
+        <button class="btn" id="mNo">Cancel</button>
+        <button class="btn danger" id="mYes">Delete Permanently</button>
+      </div>`);
+    $("#mNo").onclick = closeModal;
+    $("#mYes").onclick = async () => {
+      const pass = $("#permPass").value;
+      if (!pass) return;
+      try {
+        const user = auth.currentUser;
+        const cred = EmailAuthProvider.credential(emailFor(me.code), hashPassword(pass));
+        await reauthenticateWithCredential(user, cred);
+
+        await deleteDoc(doc(db, "usernames", nameKey(me.name)));
+        await deleteDoc(doc(db, "codes", me.code));
+        await deleteDoc(doc(db, "users", user.uid));
+        saveUserCache(null);
+        closeModal();
+        await deleteUser(user);
+        toast("Account permanently deleted");
+      } catch (e) {
+        $("#permErr").textContent = friendly(e);
+      }
+    };
+  };
+</script>
+</body>
+</html>
